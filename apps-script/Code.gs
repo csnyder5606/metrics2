@@ -222,6 +222,10 @@ function dayLine_(d, e) {
   if (n('careerHours') !== null) parts.push('career search: ' + n('careerHours') + ' hrs');
   if (n('hoursDashed') !== null) parts.push('DoorDash: ' + n('hoursDashed') + ' hrs');
   if (n('walks') !== null) parts.push('walks: ' + n('walks'));
+  const body = [['stretched', 'stretched'], ['walked', 'morning walk'], ['liftedWeights', 'strength training'], ['drankWater', 'finished water']]
+    .filter(([k]) => Number(n(k)) === 1).map(([, label]) => label);
+  if (body.length) parts.push('body: ' + body.join(', '));
+  if (Number(n('lockedIn')) === 1) parts.push('locked in at work');
   const flags = FLAGS.map(([k, label]) => {
     const on = SLOTS.filter(s => Number(n(k + s)) === 1);
     return on.length ? `${label} (${on.join('/').toLowerCase()})` : null;

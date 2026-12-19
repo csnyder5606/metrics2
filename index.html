@@ -294,6 +294,7 @@
   .score .s-value { font-family: var(--mono); font-size: 1.35rem; font-weight: 600; margin: 0.15rem 0; }
   .score .s-value small { font-size: 0.8rem; color: var(--ink-faint); font-weight: 400; }
   .score .s-sub { font-family: var(--mono); font-size: 0.68rem; color: var(--ink-faint); }
+  .score canvas.spark { display: block; width: 100%; height: 26px; margin-top: 0.55rem; }
   .bar { height: 5px; background: var(--line); border-radius: 3px; margin-top: 0.5rem; overflow: hidden; }
   .bar > span { display: block; height: 100%; background: var(--teal); border-radius: 3px; }
   .score.ok .s-value { color: var(--teal); }
@@ -317,7 +318,7 @@
   .ampm-head { font-family: var(--mono); font-size: 0.64rem; letter-spacing: 0.1em; color: var(--ink-faint); padding-bottom: 0.15rem; }
   .mood-grid {
     grid-column: 1 / -1;
-    display: grid; grid-template-columns: 1fr repeat(3, 3.6rem);
+    display: grid; grid-template-columns: 1fr repeat(2, 4.2rem);
     align-items: center; justify-items: center; row-gap: 0.55rem; column-gap: 0.4rem;
     font-size: 0.85rem; color: var(--ink-dim);
   }
@@ -414,17 +415,12 @@
 <body>
 
 <header>
-  <p class="eyebrow">Daily Ledger · Phase 1: Stabilize</p>
+  <p class="eyebrow">Daily Ledger · Phase 2: Rebuild</p>
   <h1>Mood and Goal Journal</h1>
   <p class="streak-line" id="streakLine">—</p>
 </header>
 
 <main>
-
-  <section class="card">
-    <h2><span id="weekTitle">This Week</span> <span id="weekRange" style="font-weight:400;color:var(--ink-faint);"></span></h2>
-    <div class="score-grid" id="scoreGrid"></div>
-  </section>
 
   <section class="card">
     <h2>Today's Entry</h2>
@@ -436,8 +432,9 @@
   </section>
 
   <section class="card">
-    <h2>Trends <span id="dashRange" style="font-weight:400;color:var(--ink-faint);"></span></h2>
-    <div class="metric-grid" id="metricGrid"></div>
+    <h2><span><span id="weekTitle">This Week</span> &amp; Trends</span> <span id="weekRange" style="font-weight:400;color:var(--ink-faint);"></span></h2>
+    <div class="p-note" style="margin:-0.5rem 0 0.8rem;">Sparklines show the last 14 days.</div>
+    <div class="score-grid" id="scoreGrid"></div>
   </section>
 
   <section class="card" id="patternsCard">
@@ -536,13 +533,12 @@
     }
   } catch (e) { console.error('Legacy copy failed', e); }
 
-  // Weekly targets (Phase 1)
-  const TARGETS = { careerHours: 21, hoursDashed: 21, drinkDaysMax: 2 };
+  // Weekly targets (Phase 2)
+  const TARGETS = { routine: 7, strength: 3, lockedIn: 5, drinkDaysMax: 2 };
 
   // type: num | check | text | moodgrid.  agg: sum | avg | last (14-day trends).  trend: show sparkline card
   const SLOTS = [
     { id: 'Morning', short: 'M',   color: '#c9973f' },
-    { id: 'Midday',  short: 'Mid', color: '#4c8577' },
     { id: 'Evening', short: 'E',   color: '#a85c48' },
   ];
   const MOOD_FLAGS = [
@@ -551,30 +547,27 @@
     { key: 'feltConnected',     label: 'Felt connected',      col: 'Connected' },
     { key: 'depression',        label: 'Depression',          col: 'Depress' },
     { key: 'anxiety',           label: 'Anxiety',             col: 'Anxiety' },
-    { key: 'cortisol',          label: 'Cortisol feelings',   col: 'Cortisol' },
     { key: 'moodEating',        label: 'Mood-related eating', col: 'Eating' },
   ];
   const FIELDS = [
-    { section: 'Hours' },
-    { key: 'careerHours',   label: 'Career search', unit: 'hrs', type: 'num', step: 0.25, agg: 'sum', trend: true, color: '#c9973f', col: 'Career' },
-    { key: 'hoursDashed',   label: 'DoorDash',      unit: 'hrs', type: 'num', step: 0.25, agg: 'sum', trend: true, color: '#4c8577', col: 'Dashed' },
+    { section: 'Body' },
+    { key: 'stretched',     label: 'Stretch',      type: 'check', agg: 'sum', col: 'Stretch' },
+    { key: 'walked',        label: 'Morning walk', type: 'check', agg: 'sum', col: 'Walk' },
+    { key: 'liftedWeights', label: 'Strength',     type: 'check', agg: 'sum', col: 'Strength' },
+    { key: 'drankWater',    label: 'Finished my water', type: 'check', agg: 'sum', col: 'Water' },
+    { key: 'weightCliff',   label: 'Weight (as needed)', unit: 'lbs', type: 'num', step: 0.1, agg: 'last', col: 'Weight' },
 
     { section: 'Drinking / smoking' },
-    { key: 'drankSmoked',   label: 'Drank or smoked today', type: 'check', agg: 'sum', trend: true, color: '#a85c48', col: 'Drank' },
+    { key: 'drankSmoked',   label: 'Drank or smoked today', type: 'check', agg: 'sum', col: 'Drank' },
     { key: 'toCope',        label: 'To cope / numb',        type: 'check', agg: 'sum', col: 'Cope' },
 
+    { section: 'Work' },
+    { key: 'lockedIn',      label: 'Locked in today', type: 'check', agg: 'sum', col: 'Locked in' },
+
     { section: 'Mood journal' },
-    { key: 'sleepHours',    label: 'Sleep last night', unit: 'hrs', type: 'num', step: 0.25, agg: 'avg', trend: true, color: '#4c8577', col: 'Sleep' },
-    { key: 'kidsDay',       label: 'Kids with me', type: 'check', agg: 'sum', col: 'Kids' },
     { type: 'moodgrid' },
     { key: 'note',          label: 'What happened (one line)', type: 'text', full: true, col: 'Note' },
     { key: 'glimmers',      label: 'Glimmers', type: 'text', full: true, col: 'Glimmers', placeholder: 'Small moments of calm, safety or joy…' },
-
-    { section: 'Body' },
-    { key: 'weightCliff',   label: 'Weight', unit: 'lbs', type: 'num', step: 0.1, agg: 'last', trend: true, color: '#c9973f', col: 'Weight' },
-    { key: 'walks',         label: 'Walks',  unit: 'count', type: 'num', step: 1, agg: 'avg', col: 'Walks' },
-    { key: 'drankWater',    label: 'Finished my water', type: 'check', agg: 'sum', col: 'Water' },
-    { key: 'liftedWeights', label: 'Lifted weights', type: 'check', agg: 'sum', col: 'Lift' },
   ];
   // Stored keys: moodMorning/moodMidday/moodEvening (1–10) and one checkbox per flag per check-in, e.g. depressionMidday
   const MOOD_METRICS = SLOTS.map(sl => ({ key: 'mood' + sl.id, label: 'Mood ' + sl.id.toLowerCase(), unit: '1–10', type: 'num', min: 1, max: 10, agg: 'avg', trend: true, color: sl.color, col: 'Mood ' + sl.short }));
@@ -871,50 +864,79 @@
   }
   const r1 = (v) => Math.round(v * 10) / 10;
 
+  // a day counts as a routine day when both stretch and walk are done (old 'walks' counts still count as a walk)
+  const didWalk = (d) => !!entries[d] && (Number(entries[d].walked) === 1 || Number(entries[d].walks) > 0);
+  const routineDay = (d) => !!entries[d] && Number(entries[d].stretched) === 1 && didWalk(d);
+  const isWorkday = (iso) => { const [y, m, d] = iso.split('-').map(Number); const w = new Date(y, m - 1, d).getDay(); return w >= 1 && w <= 5; };
+
   function renderScorecard() {
     const { dates, daysElapsed, isCurrent } = selectedWeekDates();
     const fmt = (iso) => { const [y,m,d] = iso.split('-'); return `${+m}/${+d}`; };
     $('weekTitle').textContent = isCurrent ? 'This Week' : 'Week of';
     $('weekRange').textContent = `(${fmt(dates[0])}–${fmt(dates[6])})`;
     const elapsed = dates.slice(0, daysElapsed);
+    const cnt = (test) => dates.filter(d => entries[d] && test(d)).length;
+    const on = (k) => (d) => Number(entries[d][k]) === 1;
+    const tile = (o) => `<div class="score ${o.state || ''}">
+        <div class="s-label">${o.label}</div>
+        <div class="s-value">${o.value} <small>${o.of || ''}</small></div>
+        <div class="s-sub">${o.sub || '&nbsp;'}</div>
+        <canvas class="spark" data-spark="${o.spark}"></canvas></div>`;
+    const goal = (done, target) => done >= target ? 'ok' : '';
 
-    const hoursCard = (label, key, target) => {
-      const done = sumOf(dates, key);
-      const pace = target * daysElapsed / 7;
-      const pct = Math.min(100, done / target * 100);
-      const state = done >= target ? 'ok' : (done >= pace - 0.01 ? 'ok' : 'warn');
-      const left = Math.max(0, target - done);
-      const daysLeft = 7 - daysElapsed + 1; // includes today
-      const perDay = left > 0 ? ` · ${r1(left / daysLeft)}/day to finish` : '';
-      const sub = !isCurrent ? (daysElapsed === 7 ? 'week complete' : 'upcoming week') : `pace ${r1(pace)} by today${perDay}`;
-      return `<div class="score ${state}">
-        <div class="s-label">${label}</div>
-        <div class="s-value">${r1(done)} <small>/ ${target} hrs</small></div>
-        <div class="s-sub">${sub}</div>
-        <div class="bar"><span style="width:${pct}%"></span></div></div>`;
-    };
-
-    const drinkDays = dates.filter(d => entries[d] && Number(entries[d].drankSmoked) === 1).length;
-    const copeDays  = dates.filter(d => entries[d] && Number(entries[d].toCope) === 1).length;
+    const routine = cnt(routineDay), strength = cnt(on('liftedWeights')), locked = cnt(d => isWorkday(d) && on('lockedIn')(d));
+    const drinkDays = cnt(on('drankSmoked')), copeDays = cnt(on('toCope'));
     const dState = drinkDays > TARGETS.drinkDaysMax ? 'over' : (drinkDays === TARGETS.drinkDaysMax ? 'warn' : 'ok');
-    const drinkCard = `<div class="score ${dState}">
-      <div class="s-label">Drink / smoke days</div>
-      <div class="s-value">${drinkDays} <small>/ ${TARGETS.drinkDaysMax} max</small></div>
-      <div class="s-sub">${copeDays} to cope</div>
-      <div class="bar"><span style="width:${Math.min(100, drinkDays / TARGETS.drinkDaysMax * 100)}%"></span></div></div>`;
-
     const slotAvgs = SLOTS.map(sl => avgOf(elapsed, 'mood' + sl.id));
     const allMoods = elapsed.flatMap(d => SLOTS.map(sl => entries[d] && entries[d]['mood' + sl.id])).filter(isNum).map(Number);
     const moodAvg = allMoods.length ? allMoods.reduce((a,b)=>a+b,0) / allMoods.length : null;
-    const moodCard = `<div class="score">
-      <div class="s-label">Avg mood</div>
-      <div class="s-value">${moodAvg === null ? '—' : r1(moodAvg)} <small>/ 10</small></div>
-      <div class="s-sub">${SLOTS.map((sl, i) => `${sl.short} ${slotAvgs[i] === null ? '—' : r1(slotAvgs[i])}`).join(' · ')}</div></div>`;
+    const wts = Object.keys(entries).sort().filter(d => isNum(entries[d].weightCliff));
+    const lastW = wts.length ? Number(entries[wts[wts.length - 1]].weightCliff) : null;
+    const done = !isCurrent && daysElapsed === 7 ? 'week complete' : '';
 
-    $('scoreGrid').innerHTML =
-      hoursCard('Career search', 'careerHours', TARGETS.careerHours) +
-      hoursCard('DoorDash', 'hoursDashed', TARGETS.hoursDashed) +
-      drinkCard + moodCard;
+    $('scoreGrid').innerHTML = [
+      tile({ label: 'Morning routine', value: routine, of: `/ ${TARGETS.routine} days`, state: goal(routine, TARGETS.routine),
+             sub: done || `S ${cnt(on('stretched'))} · W ${cnt(didWalk)}`, spark: 'routine' }),
+      tile({ label: 'Strength', value: strength, of: `/ ${TARGETS.strength}`, state: goal(strength, TARGETS.strength),
+             sub: done || (strength >= TARGETS.strength ? 'goal met' : `${TARGETS.strength - strength} to go`), spark: 'strength' }),
+      tile({ label: 'Locked in at work', value: locked, of: `/ ${TARGETS.lockedIn}`, state: goal(locked, TARGETS.lockedIn),
+             sub: done || 'workdays', spark: 'locked' }),
+      tile({ label: 'Drink / smoke days', value: drinkDays, of: `/ ${TARGETS.drinkDaysMax} max`, state: dState,
+             sub: `${copeDays} to cope`, spark: 'drink' }),
+      tile({ label: 'Avg mood', value: moodAvg === null ? '—' : r1(moodAvg), of: '/ 10',
+             sub: SLOTS.map((sl, i) => `${sl.short} ${slotAvgs[i] === null ? '—' : r1(slotAvgs[i])}`).join(' · '), spark: 'mood' }),
+      tile({ label: 'Weight', value: lastW === null ? '—' : r1(lastW), of: 'lbs', sub: 'latest', spark: 'weight' }),
+    ].join('');
+
+    // 14-day sparklines (ending today)
+    const days14 = lastNDates(WINDOW_DAYS);
+    const series = {
+      routine: { v: days14.map(d => entries[d] ? (routineDay(d) ? 1 : 0) : undefined), bars: true, color: '#4c8577' },
+      strength: { v: days14.map(d => entries[d] ? Number(entries[d].liftedWeights) === 1 ? 1 : 0 : undefined), bars: true, color: '#4c8577' },
+      locked: { v: days14.map(d => entries[d] && isWorkday(d) ? (Number(entries[d].lockedIn) === 1 ? 1 : 0) : undefined), bars: true, color: '#c9973f' },
+      drink: { v: days14.map(d => entries[d] ? (Number(entries[d].drankSmoked) === 1 ? 1 : 0) : undefined), bars: true, color: '#a85c48' },
+      mood: { v: days14.map(d => { const m = SLOTS.map(sl => entries[d] && entries[d]['mood' + sl.id]).filter(isNum).map(Number); return m.length ? m.reduce((a,b)=>a+b,0) / m.length : undefined; }), color: '#c9973f' },
+      weight: { v: days14.map(d => entries[d] ? entries[d].weightCliff : undefined), color: '#8b8f99' },
+    };
+    document.querySelectorAll('#scoreGrid canvas.spark').forEach(c => {
+      const sr = series[c.dataset.spark];
+      requestAnimationFrame(() => sr.bars ? drawBars(c, sr.v, sr.color) : drawSparkline(c, sr.v, sr.color));
+    });
+  }
+
+  function drawBars(canvas, values, color) {
+    const ctx = canvas.getContext('2d');
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    canvas.width = w * dpr; canvas.height = h * dpr;
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, w, h);
+    const slot = w / values.length, bw = Math.max(2, slot - 3);
+    values.forEach((v, i) => {
+      const x = i * slot + (slot - bw) / 2;
+      if (v === 1) { ctx.fillStyle = color; ctx.fillRect(x, 3, bw, h - 3); }
+      else if (v === 0) { ctx.fillStyle = '#3a3f49'; ctx.fillRect(x, h - 3, bw, 3); }
+    });
   }
 
   function lastNDates(n) {
@@ -961,33 +983,6 @@
     const rounded = Math.round(v * 100) / 100;
     if (unit === '$') return '$' + rounded.toFixed(2);
     return rounded.toString();
-  }
-
-  function renderDashboard() {
-    const grid = $('metricGrid');
-    grid.innerHTML = '';
-    const dates = lastNDates(WINDOW_DAYS);
-    $('dashRange').textContent = `(last ${WINDOW_DAYS} days)`;
-    METRICS.filter(m => m.trend).forEach(m => {
-      const values = dates.map(d => entries[d] ? entries[d][m.key] : undefined);
-      const numeric = values.filter(isNum).map(Number);
-      let headline;
-      if (numeric.length === 0) headline = null;
-      else if (m.agg === 'sum') headline = numeric.reduce((a,b) => a+b, 0);
-      else if (m.agg === 'avg') headline = numeric.reduce((a,b) => a+b, 0) / numeric.length;
-      else headline = numeric[numeric.length - 1];
-      const subLabel = m.type === 'check' ? `days in last ${WINDOW_DAYS}`
-                      : m.agg === 'sum' ? `${WINDOW_DAYS}-day total`
-                      : m.agg === 'avg' ? `${WINDOW_DAYS}-day avg` : 'most recent';
-      const div = document.createElement('div');
-      div.className = 'metric';
-      div.innerHTML = `<div class="m-label">${m.label}</div>
-        <div class="m-value">${formatVal(headline, m.unit)}</div>
-        <div class="m-sub">${subLabel}</div><canvas></canvas>`;
-      grid.appendChild(div);
-      const canvas = div.querySelector('canvas');
-      requestAnimationFrame(() => drawSparkline(canvas, values, m.color));
-    });
   }
 
   function renderLedger() {
@@ -1070,19 +1065,17 @@
     const swings = dates.filter(d => entries[d] && isNum(entries[d].moodMorning) && isNum(entries[d].moodEvening))
       .map(d => Number(entries[d].moodEvening) - Number(entries[d].moodMorning));
     const sleeps = dates.map(d => entries[d] && entries[d].sleepHours).filter(isNum).map(Number);
-    const both = (a, b) => dates.filter(d => entries[d] && isNum(entries[d]['mood' + a]) && isNum(entries[d]['mood' + b]))
-      .map(d => Number(entries[d]['mood' + b]) - Number(entries[d]['mood' + a]));
-    const lifts = both('Morning', 'Midday'), drops = both('Midday', 'Evening');
     return {
       slot: Object.fromEntries(SLOTS.map(sl => [sl.id, mean(dates.map(d => entries[d] && entries[d]['mood' + sl.id]).filter(isNum).map(Number))])),
-      lift: mean(lifts), liftN: lifts.length, drop: mean(drops), dropN: drops.length,
       days: dates.length, logged: logged.length, checkins: checkins.length,
       mood: mean(allMoods), swing: mean(swings), swingN: swings.length,
       drink: dates.filter(d => checkOn(d, 'drankSmoked')).length,
       cope: dates.filter(d => checkOn(d, 'toCope')).length,
       sleep: mean(sleeps),
-      career: sumOf(dates, 'careerHours'), dash: sumOf(dates, 'hoursDashed'),
-      // counted per check-in (up to 3 a day), only from the day this flag was added to the app
+      routine: dates.filter(routineDay).length,
+      strength: dates.filter(d => checkOn(d, 'liftedWeights')).length,
+      locked: dates.filter(d => isWorkday(d) && checkOn(d, 'lockedIn')).length,
+      // counted per check-in (morning and evening; old midday check-ins stay out so periods compare like for like), only from the day this flag was added to the app
       flags: MOOD_FLAGS.map(f => {
         const first = firstSeen(slotKeys(f.key));
         const pool = first === null ? [] : checkins.filter(d => d >= first);
@@ -1114,24 +1107,19 @@
 
     const num = (k) => (d) => (entries[d] && isNum(entries[d][k]) ? Number(entries[d][k]) : null);
     const dayAfter = [
-      compare(dates, 'Sleep after a drinking night', d => checkOn(prevDay(d), 'drankSmoked'), prevLogged,
-              { value: num('sleepHours'), metric: 'sleep (hrs)' }),
       compare(dates, 'Evening on drink days', d => checkOn(d, 'drankSmoked'), since(['drankSmoked']),
               { value: num('moodEvening'), metric: 'evening mood', range: true }),
       compare(dates, 'Day after drinking to cope', d => checkOn(prevDay(d), 'toCope'),
               (d) => prevLogged(d) && since(['toCope'])(prevDay(d))),
     ];
-    const sleepEl = (d) => entries[d] && isNum(entries[d].sleepHours);
     const helps = [
+      compare(dates, 'Morning routine done', routineDay, since(['stretched']),
+              { value: num('moodMorning'), metric: 'morning mood' }),
+      compare(dates, 'Strength day', d => checkOn(d, 'liftedWeights'), since(['liftedWeights'])),
+      compare(dates, 'Walked', didWalk, since(['walked', 'walks'])),
+      compare(dates, 'Locked in at work', d => checkOn(d, 'lockedIn'), (d) => isWorkday(d) && since(['lockedIn'])(d)),
       compare(dates, 'Felt connected', d => flagOn(d, 'feltConnected'), since(slotKeys('feltConnected'))),
-      compare(dates, 'Walked', d => entries[d] && Number(entries[d].walks) > 0, since(['walks'])),
-      compare(dates, 'Lifted weights', d => checkOn(d, 'liftedWeights'), since(['liftedWeights'])),
       compare(dates, 'Finished my water', d => checkOn(d, 'drankWater'), since(['drankWater'])),
-      compare(dates, 'Kids with me', d => checkOn(d, 'kidsDay'), since(['kidsDay'])),
-      compare(dates, 'Kids handoff day', d => checkOn(d, 'kidsDay') !== checkOn(prevDay(d), 'kidsDay'),
-              (d) => prevLogged(d) && since(['kidsDay'])(prevDay(d))),
-      compare(dates, 'Career search 3+ hrs', d => Number(entries[d].careerHours) >= 3, since(['careerHours'])),
-      compare(dates, 'Slept 7+ hrs', d => Number(entries[d].sleepHours) >= 7, sleepEl),
     ];
     helps.sort((a, b) => (b.ok - a.ok) || ((b.gap || 0) - (a.gap || 0)));
 
@@ -1139,8 +1127,8 @@
       n: dates.filter(d => entries[d] && isNum(entries[d]['mood' + sl.id])).length }));
     const withAvg = slotAvg.filter(s => s.avg !== null && s.n >= MIN_SIDE);
     const lowest = withAvg.length >= 2 ? withAvg.reduce((a, b) => (b.avg < a.avg ? b : a)) : null;
-    const dipDays = dates.filter(d => entries[d] && isNum(entries[d].moodMidday) && isNum(entries[d].moodEvening));
-    const dips = dipDays.filter(d => Number(entries[d].moodEvening) < Number(entries[d].moodMidday)).length;
+    const dipDays = dates.filter(d => entries[d] && isNum(entries[d].moodMorning) && isNum(entries[d].moodEvening));
+    const dips = dipDays.filter(d => Number(entries[d].moodEvening) < Number(entries[d].moodMorning)).length;
 
     const watch = [];
     if (cur.checkins >= MIN_WATCH) {
@@ -1183,14 +1171,19 @@
     const watch = A.watch.map(f => `${f.label} flagged at ${f.n} of ${f.of} check-ins.`);
 
     const ov = (label, v, pv, cls) => ({ label, v: String(v), pv: priorOk ? String(pv) : '—', cls: priorOk ? cls : '' });
+    // new fields: no prior comparison until they existed for the whole prior period
+    const priorStart = A.dates[0] ? rangeDates(A.n, A.n)[0] : null;
+    const hadPrior = (keys) => { const f = firstSeen(keys); return f !== null && priorStart !== null && f <= priorStart; };
+    const ovNew = (label, keys, v, pv, cls) => hadPrior(keys) ? ov(label, v, pv, cls) : { label, v: String(v), pv: '—', cls: '' };
     const overview = [
       ov('Days logged', `${c.logged}/${c.days}`, `${p.logged}/${p.days}`, cmpCls(c.logged, p.logged, 1)),
       ov('Avg mood (overall)', f1(c.mood), f1(p.mood), cmpCls(c.mood, p.mood, 1)),
       ...SLOTS.map(sl => ov(`Avg mood (${sl.id.toLowerCase()})`, f1(c.slot[sl.id]), f1(p.slot[sl.id]), cmpCls(c.slot[sl.id], p.slot[sl.id], 1))),
-      ov('Avg sleep (hrs)', f1(c.sleep), f1(p.sleep), cmpCls(c.sleep, p.sleep, 1)),
+      ovNew('Morning routine days', ['stretched'], c.routine, p.routine, cmpCls(c.routine, p.routine, 1)),
+      ovNew('Strength days', ['liftedWeights'], c.strength, p.strength, cmpCls(c.strength, p.strength, 1)),
+      ovNew('Locked in at work', ['lockedIn'], c.locked, p.locked, cmpCls(c.locked, p.locked, 1)),
       ov('Drink / smoke days', c.drink, p.drink, cmpCls(c.drink, p.drink, -1)),
       ov('…to cope', c.cope, p.cope, cmpCls(c.cope, p.cope, -1)),
-      ov('Career / DoorDash hrs', `${r1(c.career)} / ${r1(c.dash)}`, `${r1(p.career)} / ${r1(p.dash)}`, ''),
     ];
 
     const flags = c.flags.filter(f => f.of).sort((a, b) => (b.n / b.of) - (a.n / a.of));
@@ -1206,8 +1199,7 @@
 
     const tod = [];
     if (A.lowest) tod.push(`Lowest check-in: ${A.lowest.id}`);
-    if (c.liftN >= MIN_SIDE) tod.push(`Morning → midday: ${sgn(c.lift)} on average (${c.liftN} days)`);
-    if (c.dropN >= MIN_SIDE) tod.push(`Midday → evening: ${sgn(c.drop)} on average; evening lower on ${A.dips} of ${A.dipDays} days`);
+    if (c.swingN >= MIN_SIDE) tod.push(`Morning → evening: ${sgn(c.swing)} on average; evening lower on ${A.dips} of ${A.dipDays} days`);
 
     const allLinks = A.dayAfter.concat(A.helps);
     const shown = allLinks.filter(x => x.withN >= MIN_LINK && x.withoutN >= MIN_LINK)
@@ -1395,7 +1387,6 @@
   function renderAll() {
     renderStreak();
     renderScorecard();
-    renderDashboard();
     renderLedger();
     renderPatterns();
   }
