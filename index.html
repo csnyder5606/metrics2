@@ -124,14 +124,20 @@
     border-color: var(--gold-dim);
   }
   .field input[type="date"] { color-scheme: dark; }
-  /* iOS Safari gives date inputs a native min width that ignores width:100%; reset it so it stays inside the card */
+  /* iOS Safari sizes native date inputs past their container. The visible box is a plain div;
+     the real date input sits invisibly on top of it, so a tap still opens the iOS picker. */
   .field { min-width: 0; }
-  .field input[type="date"] {
-    -webkit-appearance: none; appearance: none;
-    display: block; width: 100%; min-width: 0; max-width: 100%;
-    min-height: 2.6rem; text-align: left;
+  .date-wrap {
+    position: relative; display: flex; align-items: center; width: 100%; min-height: 2.6rem;
+    background: var(--surface-2); border: 1px solid var(--line); border-radius: 7px;
+    padding: 0.55rem 0.65rem; font-family: var(--mono); font-size: 16px; color: var(--ink); overflow: hidden;
   }
-  .field input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+  .date-wrap .date-icon { margin-left: auto; color: var(--ink-faint); font-size: 0.9rem; }
+  .date-wrap input[type="date"] {
+    position: absolute; inset: 0; width: 100%; height: 100%; min-width: 0;
+    margin: 0; padding: 0; border: 0; opacity: 0; -webkit-appearance: none; appearance: none; cursor: pointer;
+  }
+  .date-wrap:focus-within { border-color: var(--gold-dim); }
 
   .form-actions {
     margin-top: 1.1rem;
@@ -746,7 +752,7 @@
   // --- build form ---
   function buildForm() {
     const form = $('entryForm');
-    let html = `<div class="field full"><label for="f-date">Date</label><input type="date" id="f-date"></div>`;
+    let html = `<div class="field full"><label for="f-date">Date</label><div class="date-wrap"><span id="dateShow"></span><span class="date-icon" aria-hidden="true">▾</span><input type="date" id="f-date"></div></div>`;
     FIELDS.forEach(f => {
       if (f.section) { html += `<div class="section-label">${f.section}</div>`; return; }
       if (f.type === 'moodgrid') {
@@ -779,8 +785,16 @@
     form.innerHTML = html;
   }
 
+  function showDate() {
+    const v = $('f-date').value;
+    if (!v) { $('dateShow').textContent = 'Pick a date'; return; }
+    const [y, m, d] = v.split('-').map(Number);
+    $('dateShow').textContent = new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+  }
+
   function populateFormFromDate(dateStr) {
     formDirty = false;
+    showDate();
     const e = entries[dateStr] || {};
     const y = entries[prevDay(dateStr || todayStr())];
     $('prevBanner').hidden = !(y && Number(y.drankSmoked) === 1);
@@ -1405,6 +1419,8 @@
   populateFormFromDate(todayStr());
   // iOS Safari may fire 'input' before 'change' on the date wheel; handle both
   const onDatePick = () => { populateFormFromDate($('f-date').value); renderScorecard(); };
+  // desktop browsers only open the picker from their own icon, which is hidden here
+  $('f-date').addEventListener('click', () => { try { $('f-date').showPicker(); } catch (e) {} });
   $('f-date').addEventListener('change', onDatePick);
   $('f-date').addEventListener('input', onDatePick);
   $('saveBtn').addEventListener('click', saveCurrentEntry);
