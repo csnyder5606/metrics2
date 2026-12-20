@@ -332,7 +332,7 @@
   .ampm-head { font-family: var(--mono); font-size: 0.64rem; letter-spacing: 0.1em; color: var(--ink-faint); padding-bottom: 0.15rem; }
   .mood-grid {
     grid-column: 1 / -1;
-    display: grid; grid-template-columns: 1fr repeat(2, 4.2rem);
+    display: grid; grid-template-columns: 1fr repeat(3, 3.6rem);
     align-items: center; justify-items: center; row-gap: 0.55rem; column-gap: 0.4rem;
     font-size: 0.85rem; color: var(--ink-dim);
   }
@@ -553,6 +553,7 @@
   // type: num | check | text | moodgrid.  agg: sum | avg | last (14-day trends).  trend: show sparkline card
   const SLOTS = [
     { id: 'Morning', short: 'M',   color: '#c9973f' },
+    { id: 'Midday',  short: 'Mid', color: '#4c8577' },
     { id: 'Evening', short: 'E',   color: '#a85c48' },
   ];
   const MOOD_FLAGS = [
@@ -1084,6 +1085,9 @@
     const logged = dates.filter(d => entries[d]);
     const checkins = dates.filter(hasCheckin);
     const allMoods = dates.flatMap(slotMoods);
+    const both = (a, b) => dates.filter(d => entries[d] && isNum(entries[d]['mood' + a]) && isNum(entries[d]['mood' + b]))
+      .map(d => Number(entries[d]['mood' + b]) - Number(entries[d]['mood' + a]));
+    const lifts = both('Morning', 'Midday'), drops = both('Midday', 'Evening');
     const swings = dates.filter(d => entries[d] && isNum(entries[d].moodMorning) && isNum(entries[d].moodEvening))
       .map(d => Number(entries[d].moodEvening) - Number(entries[d].moodMorning));
     const sleeps = dates.map(d => entries[d] && entries[d].sleepHours).filter(isNum).map(Number);
@@ -1091,13 +1095,14 @@
       slot: Object.fromEntries(SLOTS.map(sl => [sl.id, mean(dates.map(d => entries[d] && entries[d]['mood' + sl.id]).filter(isNum).map(Number))])),
       days: dates.length, logged: logged.length, checkins: checkins.length,
       mood: mean(allMoods), swing: mean(swings), swingN: swings.length,
+      lift: mean(lifts), liftN: lifts.length, drop: mean(drops), dropN: drops.length,
       drink: dates.filter(d => checkOn(d, 'drankSmoked')).length,
       cope: dates.filter(d => checkOn(d, 'toCope')).length,
       sleep: mean(sleeps),
       routine: dates.filter(routineDay).length,
       strength: dates.filter(d => checkOn(d, 'liftedWeights')).length,
       locked: dates.filter(d => isWorkday(d) && checkOn(d, 'lockedIn')).length,
-      // counted per check-in (morning and evening; old midday check-ins stay out so periods compare like for like), only from the day this flag was added to the app
+      // counted per check-in (up to 3 a day), only from the day this flag was added to the app
       flags: MOOD_FLAGS.map(f => {
         const first = firstSeen(slotKeys(f.key));
         const pool = first === null ? [] : checkins.filter(d => d >= first);
@@ -1149,8 +1154,8 @@
       n: dates.filter(d => entries[d] && isNum(entries[d]['mood' + sl.id])).length }));
     const withAvg = slotAvg.filter(s => s.avg !== null && s.n >= MIN_SIDE);
     const lowest = withAvg.length >= 2 ? withAvg.reduce((a, b) => (b.avg < a.avg ? b : a)) : null;
-    const dipDays = dates.filter(d => entries[d] && isNum(entries[d].moodMorning) && isNum(entries[d].moodEvening));
-    const dips = dipDays.filter(d => Number(entries[d].moodEvening) < Number(entries[d].moodMorning)).length;
+    const dipDays = dates.filter(d => entries[d] && isNum(entries[d].moodMidday) && isNum(entries[d].moodEvening));
+    const dips = dipDays.filter(d => Number(entries[d].moodEvening) < Number(entries[d].moodMidday)).length;
 
     const watch = [];
     if (cur.checkins >= MIN_WATCH) {
@@ -1221,7 +1226,8 @@
 
     const tod = [];
     if (A.lowest) tod.push(`Lowest check-in: ${A.lowest.id}`);
-    if (c.swingN >= MIN_SIDE) tod.push(`Morning → evening: ${sgn(c.swing)} on average; evening lower on ${A.dips} of ${A.dipDays} days`);
+    if (c.liftN >= MIN_SIDE) tod.push(`Morning → midday: ${sgn(c.lift)} on average (${c.liftN} days)`);
+    if (c.dropN >= MIN_SIDE) tod.push(`Midday → evening: ${sgn(c.drop)} on average; evening lower on ${A.dips} of ${A.dipDays} days`);
 
     const allLinks = A.dayAfter.concat(A.helps);
     const shown = allLinks.filter(x => x.withN >= MIN_LINK && x.withoutN >= MIN_LINK)
@@ -1353,7 +1359,9 @@
       // comparisons with 3+ days per side and a gap of 0.5+ go to Claude to check against the notes, even ones not shown yet
       const links = buildReport(n).allLinks.filter(x => x.ok && Math.abs(x.gap) >= 0.5).map(x => ({ label: x.label, metric: x.metric,
         withAvg: r1(x.withAvg), withoutAvg: r1(x.withoutAvg), withDates: x.withDates, withoutDates: x.withoutDates }));
-      const res = await fetch(url, { method: 'POST', body: JSON.stringify({ action: 'insights', from: dates[0], to: dates[dates.length - 1], days: n, links }) });
+      // everything else the card shows, so the Insights tab keeps the whole summary, not only Claude's notes
+      const report = buildShareable({ withoutNotes: true }).text;
+      const res = await fetch(url, { method: 'POST', body: JSON.stringify({ action: 'insights', from: dates[0], to: dates[dates.length - 1], days: n, links, report }) });
       const data = await res.json();
       if (!data || data.ok !== true) throw new Error((data && data.error) || 'Unexpected reply');
       if (!data.insight) throw new Error('Your Apps Script needs the update before this can run.');
@@ -1369,8 +1377,9 @@
   }
 
   // --- shareable summary (same content and order as the card) ---
-  function buildShareable() {
+  function buildShareable(opts) {
     const R = buildReport(Number($('assessRange').value));
+    if (opts && opts.withoutNotes) R.ins = null; // the script adds the fresh notes insights itself
     const range = `${fmtD(R.first)} – ${fmtD(R.last)}`;
     const ovLines = R.overview.map(o => `${o.label}: ${o.v}` + (R.priorOk && o.pv ? ` (prior ${R.A.n} days: ${o.pv})` : ''));
     const insMeta = R.ins ? `Written by Claude from the journal notes for ${fmtD(R.ins.from)} – ${fmtD(R.ins.to)}, generated ${fmtD(R.ins.created.slice(0, 10))}.` : '';

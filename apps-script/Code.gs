@@ -7,13 +7,14 @@
 //   ANTHROPIC_API_KEY  Claude API key, used only by "Summarize my notes"
 //
 // Tabs: Entries (one row per day), PHQ4 (one row per check-in, never edited),
-//       Insights (one row per notes summary).
+//       Insights (one row per Summarize run: Claude's notes insights in "text", and the whole in-app
+//       summary -- PHQ-4, flags, overview, time of day, plus the notes insights -- in "full_summary").
 const PROPS = PropertiesService.getScriptProperties();
 const SHEET = 'Entries';
 const PHQ_SHEET = 'PHQ4';
 const PHQ_HEAD = ['id', 'timestamp', 'date', 'q1', 'q2', 'q3', 'q4', 'anxiety', 'depression', 'total'];
 const INS_SHEET = 'Insights';
-const INS_HEAD = ['created', 'from', 'to', 'days', 'model', 'text', 'stop_reason', 'input_tokens', 'output_tokens'];
+const INS_HEAD = ['created', 'from', 'to', 'days', 'model', 'text', 'stop_reason', 'input_tokens', 'output_tokens', 'full_summary'];
 const MODEL = 'claude-sonnet-5-5';
 const SLOTS = ['Morning', 'Midday', 'Evening'];
 const FLAGS = [['irritability', 'irritability'], ['cravingConnection', 'craving connection'], ['feltConnected', 'felt connected'],
@@ -190,11 +191,13 @@ function insights_(body) {
     return { ok: false, error: 'The summary came back incomplete (' + (data.stop_reason || 'empty') + '). Try again or a shorter range.' };
   }
   const created = new Date().toISOString();
+  const report = String(body.report || '').slice(0, 40000).replace(/\nSelf-tracked daily log\..*$/s, '').trim();
+  const full = report ? [report, '', 'NOTES INSIGHTS', `Written by Claude from the journal notes for ${from} – ${to}, generated ${created.slice(0, 10)}.`, text].join('\n') : '';
 
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    tab_(INS_SHEET, INS_HEAD).appendRow([created, from, to, days, MODEL, "'" + text, String(data.stop_reason || ''), usage.input_tokens || '', usage.output_tokens || '']);
+    tab_(INS_SHEET, INS_HEAD).appendRow([created, from, to, days, MODEL, "'" + text, String(data.stop_reason || ''), usage.input_tokens || '', usage.output_tokens || '', full ? "'" + full : '']);
   } finally {
     lock.releaseLock();
   }
