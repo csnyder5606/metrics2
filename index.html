@@ -37,7 +37,7 @@
   a, button { font-family: inherit; }
 
   header {
-    padding: 2.2rem 1.5rem 1.4rem;
+    padding: 1.2rem 1.5rem 0.9rem;
     border-bottom: 1px solid var(--line);
     position: sticky;
     top: 0;
@@ -69,6 +69,9 @@
     color: var(--ink-faint);
   }
   .streak-line b { color: var(--teal); font-weight: 600; }
+  .entry-bar { display: flex; align-items: center; gap: 0.8rem; margin-top: 0.8rem; }
+  .entry-bar h2 { margin: 0; font-size: 1rem; font-weight: 600; white-space: nowrap; }
+  .entry-bar .date-wrap { flex: 1; min-width: 0; }
 
   main {
     max-width: 760px;
@@ -432,12 +435,15 @@
   <p class="eyebrow">Daily Ledger · Phase 2: Rebuild</p>
   <h1>Mood and Goal Journal</h1>
   <p class="streak-line" id="streakLine">—</p>
+  <div class="entry-bar">
+    <h2>Today's Entry</h2>
+    <div class="date-wrap"><span id="dateShow"></span><span class="date-icon" aria-hidden="true">▾</span><input type="date" id="f-date" aria-label="Entry date"></div>
+  </div>
 </header>
 
 <main>
 
   <section class="card">
-    <h2>Today's Entry</h2>
     <div class="field-grid" id="entryForm"></div>
     <div class="form-actions">
       <button class="primary" id="saveBtn">Save entry</button>
@@ -753,7 +759,7 @@
   // --- build form ---
   function buildForm() {
     const form = $('entryForm');
-    let html = `<div class="field full"><label for="f-date">Date</label><div class="date-wrap"><span id="dateShow"></span><span class="date-icon" aria-hidden="true">▾</span><input type="date" id="f-date"></div></div>`;
+    let html = '';
     FIELDS.forEach(f => {
       if (f.section) { html += `<div class="section-label">${f.section}</div>`; return; }
       if (f.type === 'moodgrid') {
