@@ -292,7 +292,7 @@
     width: 100%;
     color-scheme: dark;
   }
-  .field textarea { font-family: var(--sans); min-height: 4.2rem; resize: vertical; }
+  .field textarea { font-family: var(--sans); line-height: 1.25; min-height: 7.4rem; resize: vertical; }
   .field input { font-size: 16px; } /* stops iOS zoom on focus */
   .field select:focus, .field textarea:focus { outline: none; border-color: var(--gold-dim); }
 
@@ -581,7 +581,7 @@
 
     { section: 'Mood journal' },
     { type: 'moodgrid' },
-    { key: 'note',          label: 'What happened (one line)', type: 'text', full: true, col: 'Note' },
+    { key: 'note',          label: 'What happened', type: 'text', full: true, col: 'Note' },
     { key: 'glimmers',      label: 'Glimmers', type: 'text', full: true, col: 'Glimmers', placeholder: 'Small moments of calm, safety or joy…' },
   ];
   // Stored keys: moodMorning/moodMidday/moodEvening (1–10) and one checkbox per flag per check-in, e.g. depressionMidday
